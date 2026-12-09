@@ -1,0 +1,37 @@
+name: assemble-gifs
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble GIFs from base64 chunks
+        run: |
+          set -euo pipefail
+          cat b64/li_* | base64 -d > gail_rally_linkedin.gif
+          cat b64/sq_* | base64 -d > gail_rally_square.gif
+          sha256sum gail_rally_linkedin.gif gail_rally_square.gif
+          ls -la gail_rally_linkedin.gif gail_rally_square.gif
+      - name: Try to enable GitHub Pages from main root
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "POST pages:"
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/pages \
+            -d '{"source":{"branch":"main","path":"/"}}' -w "\nHTTP %{http_code}\n" || true
+          echo "GET pages:"
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/pages -w "\nHTTP %{http_code}\n" || true
+      - name: Commit binary GIFs and remove staging files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r -q b64 bin_test_b64.bin bin_test_latin.bin
+          git add gail_rally_linkedin.gif gail_rally_square.gif
+          git commit -m "Add GAIL CNG Car Rally GIF files"
+          git push
